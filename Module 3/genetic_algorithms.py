@@ -105,7 +105,7 @@ def describe(individual, scores):
 
 def default_binary():
     name = "cellular_macos" if platform.system() == "Darwin" \
-        else "cellular_linux"
+        else ("cellular.exe" if os.name == "nt" else "cellular_linux")
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
 
 
