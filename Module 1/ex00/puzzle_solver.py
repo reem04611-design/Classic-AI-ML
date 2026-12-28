@@ -1,84 +1,95 @@
-#!/usr/bin/env python3
-"""Exercise 00: solve the 3x3 sliding puzzle with Breadth-First Search."""
 import random
 import sys
-from collections import deque
 
-GOAL = (1, 2, 3, 4, 5, 6, 7, 8, 0)
-
-
-def read_state(args):
-    """Return the state given on the command line, or a random one."""
-    if not args:
-        return tuple(random.sample(range(9), 9))
-    text = "".join(args).replace(" ", "").replace(",", "")
-    if sorted(text) != list("012345678"):
-        sys.exit("Error: enter the digits 0-8, each one exactly once.")
-    return tuple(int(char) for char in text)
+GOAL = "123456780"
 
 
-def print_state(state):
-    for row in range(0, 9, 3):
-        print(*state[row:row + 3])
+def print_board(state):
+    print(state[0], state[1], state[2])
+    print(state[3], state[4], state[5])
+    print(state[6], state[7], state[8])
+
+
+def get_start():
+    if len(sys.argv) > 1:
+        state = "".join(sys.argv[1:])
+    else:
+        numbers = list(GOAL)
+        random.shuffle(numbers)
+        state = "".join(numbers)
+
+    if sorted(state) != sorted(GOAL):
+        print("Error: use the digits 0-8, each one once.")
+        sys.exit(1)
+    return state
 
 
 def is_solvable(state):
-    """On a 3x3 board, an even number of inversions means solvable."""
-    tiles = [tile for tile in state if tile != 0]
-    inversions = 0
-    for i in range(len(tiles)):
-        for j in range(i + 1, len(tiles)):
+    tiles = state.replace("0", "")
+    count = 0
+    for i in range(8):
+        for j in range(i + 1, 8):
             if tiles[i] > tiles[j]:
-                inversions += 1
-    return inversions % 2 == 0
+                count = count + 1
+    return count % 2 == 0
 
 
-def neighbors(state):
-    """Yield every state reachable with one move."""
-    empty = state.index(0)
-    row, col = divmod(empty, 3)
-    for d_row, d_col in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-        new_row, new_col = row + d_row, col + d_col
-        if 0 <= new_row < 3 and 0 <= new_col < 3:
-            target = new_row * 3 + new_col
-            board = list(state)
-            board[empty], board[target] = board[target], board[empty]
-            yield tuple(board)
+def swap(state, a, b):
+    cells = list(state)
+    cells[a], cells[b] = cells[b], cells[a]
+    return "".join(cells)
+
+
+def get_next_states(state):
+    empty = state.index("0")
+    row = empty // 3
+    col = empty % 3
+    next_states = []
+
+    if row > 0:
+        next_states.append(swap(state, empty, empty - 3))
+    if row < 2:
+        next_states.append(swap(state, empty, empty + 3))
+    if col > 0:
+        next_states.append(swap(state, empty, empty - 1))
+    if col < 2:
+        next_states.append(swap(state, empty, empty + 1))
+    return next_states
 
 
 def solve(start):
-    """BFS: explore level by level and return the list of steps."""
-    queue = deque([start])
-    parent = {start: None}
+    queue = [[start]]
+    visited = {start}
+
     while queue:
-        state = queue.popleft()
-        if state == GOAL:
-            path = []
-            while state != start:
-                path.append(state)
-                state = parent[state]
-            return path[::-1]
-        for next_state in neighbors(state):
-            if next_state not in parent:
-                parent[next_state] = state
-                queue.append(next_state)
-    return None
+        path = queue.pop(0)
+        current = path[-1]
+
+        if current == GOAL:
+            return path
+
+        for state in get_next_states(current):
+            if state not in visited:
+                visited.add(state)
+                queue.append(path + [state])
 
 
 def main():
-    start = read_state(sys.argv[1:])
+    start = get_start()
     print("Initial state of the puzzle:")
-    print_state(start)
+    print_board(start)
     print("Solving the puzzle...")
+
     if not is_solvable(start):
         print("Puzzle is unsolvable!")
         return
+
     path = solve(start)
-    print(f"Solution found in {len(path)} steps.")
-    for number, state in enumerate(path, 1):
-        print(f"Step {number}:")
-        print_state(state)
+    print("Solution found in", len(path) - 1, "steps.")
+
+    for step in range(1, len(path)):
+        print(f"Step {step}:")
+        print_board(path[step])
 
 
-if __name__ == "__main__":
-    main()
+main()
