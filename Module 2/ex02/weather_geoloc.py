@@ -1,41 +1,56 @@
 #!/usr/bin/env python3
 import requests
 
-try:
-    location = input("Location?: ").strip()
 
-    if len(location) < 2 or location.isdigit():
-        print("Error: please enter a location name.")
-    else:
-        geo_url = "https://geocoding-api.open-meteo.com/v1/search"
-        geo_params = {"name": location, "count": 1}
-        geo_response = requests.get(geo_url, params=geo_params, timeout=10)
-        geo_response.raise_for_status()
-        results = geo_response.json().get("results")
+def find_place(name):
+    url = "https://geocoding-api.open-meteo.com/v1/search"
+    params = {"name": name, "count": 1}
+    response = requests.get(url, params=params, timeout=10)
+    response.raise_for_status()
+    data = response.json()
 
-        if not results:
+    if "results" not in data:
+        return None
+    return data["results"][0]
+
+
+def get_weather(place):
+    url = "https://api.open-meteo.com/v1/forecast"
+    params = {
+        "latitude": place["latitude"],
+        "longitude": place["longitude"],
+        "current": "temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m",
+    }
+    response = requests.get(url, params=params, timeout=10)
+    response.raise_for_status()
+    return response.json()["current"]
+
+
+def main():
+    try:
+        name = input("Location?: ").strip()
+        if name == "":
+            print("Error: please write a location name.")
+            return
+
+        place = find_place(name)
+        if place is None:
             print("Error: location not found.")
-        else:
-            place = results[0]
-            url = "https://api.open-meteo.com/v1/forecast"
-            params = {
-                "latitude": place["latitude"],
-                "longitude": place["longitude"],
-                "current": "temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m",
-            }
-            response = requests.get(url, params=params, timeout=10)
-            response.raise_for_status()
-            current = response.json()["current"]
+            return
 
-            print(f"The current weather in {place['name']} is:")
-            print(f"- temperature(C): {current['temperature_2m']:.0f}")
-            print(f"- humidity: {current['relative_humidity_2m']:.0f}%")
-            print(f"- cloud: {current['cloud_cover']:.0f}%")
-            print(f"- wind: {current['wind_speed_10m']:.0f}km/h")
+        weather = get_weather(place)
+        print(f"The current weather in {place['name']} is:")
+        print(f"- temperature(C): {round(weather['temperature_2m'])}")
+        print(f"- humidity: {round(weather['relative_humidity_2m'])}%")
+        print(f"- cloud: {round(weather['cloud_cover'])}%")
+        print(f"- wind: {round(weather['wind_speed_10m'])}km/h")
 
-except requests.RequestException:
-    print("Error: could not connect to the weather service.")
-except (KeyboardInterrupt, EOFError):
-    print("\nProgram stopped.")
-except Exception:
-    print("Error: something went wrong.")
+    except requests.RequestException:
+        print("Error: could not connect to the weather service.")
+    except (KeyboardInterrupt, EOFError):
+        print("\nProgram stopped.")
+    except Exception:
+        print("Error: something went wrong.")
+
+
+main()
